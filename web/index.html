@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>旅行规划助手 · 第 3 章 理解上下文</title>
+<style>
+:root{
+  --bg:#f6f8fc; --card:#fff; --line:#e2e8f0; --text:#1e293b; --muted:#64748b;
+  --blue:#2563eb; --blue-soft:#eff6ff; --green:#059669; --green-soft:#ecfdf5;
+  --amber:#b45309; --amber-soft:#fffbeb; --red:#dc2626; --red-soft:#fef2f2;
+  --mono:Consolas,"SFMono-Regular",Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:22px 26px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:21px;margin:0;font-weight:700;letter-spacing:.2px}
+h1 small{font-weight:500;color:var(--muted);font-size:13px;margin-left:10px}
+.badges{display:flex;gap:8px;flex-wrap:wrap}
+.badge{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--muted)}
+.badge.on{background:var(--green-soft);border-color:#a7f3d0;color:var(--green)}
+.badge.off{background:var(--amber-soft);border-color:#fde68a;color:var(--amber)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+nav a{color:var(--muted);text-decoration:none;font-size:13px;padding:6px 12px;border-radius:8px}
+nav a:hover{background:var(--blue-soft);color:var(--blue)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.card.full{grid-column:1/-1}
+.card h2{font-size:15px;margin:0 0 4px;font-weight:700}
+.card .sub{color:var(--muted);font-size:12.5px;margin-bottom:14px}
+label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 5px}
+input[type=text],input[type=number],textarea,select{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit;color:var(--text);background:#fff;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+textarea{resize:vertical;min-height:76px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1;min-width:120px}
+.row.tight>*{flex:0 0 auto;min-width:0}
+button{border:1px solid var(--blue);background:var(--blue);color:#fff;border-radius:8px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+button:hover{filter:brightness(.94)}
+button.ghost{background:#fff;color:var(--blue)}
+button.gray{background:#fff;color:var(--muted);border-color:var(--line)}
+button:disabled{opacity:.55;cursor:not-allowed}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chip{display:flex;align-items:center;gap:6px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;cursor:pointer;user-select:none}
+.chip input{accent-color:var(--blue)}
+.hint{font-size:12px;color:var(--muted);margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.stat{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:19px;line-height:1.3;font-family:var(--mono)}
+.stat span{font-size:11.5px;color:var(--muted)}
+.bar{height:8px;border-radius:99px;background:#e9eef6;overflow:hidden;margin:6px 0 4px}
+.bar>i{display:block;height:100%;background:var(--blue);border-radius:99px;transition:width .3s}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pane{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fcfdff}
+.pane>h3{margin:0;padding:9px 12px;font-size:12.5px;background:#f1f5f9;border-bottom:1px solid var(--line);color:var(--muted);font-weight:600}
+.list{max-height:420px;overflow:auto;padding:10px}
+.msg{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fff;font-size:12.5px}
+.msg .role{display:inline-block;font-family:var(--mono);font-size:11px;padding:1px 7px;border-radius:5px;background:var(--blue-soft);color:var(--blue);margin-right:8px}
+.msg.tool .role{background:#f1f5f9;color:var(--muted)}
+.msg.archived{border-color:#fde68a;background:var(--amber-soft)}
+.msg.archived .role{background:#fde68a;color:var(--amber)}
+.msg pre{white-space:pre-wrap;word-break:break-word;margin:6px 0 0;font:12px/1.6 var(--mono);color:#334155;max-height:150px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;background:#f8fafc;font-size:11.5px}
+td.num{font-family:var(--mono);text-align:right}
+.ok{color:var(--green);font-weight:600}.no{color:var(--red);font-weight:600}
+.note{background:var(--blue-soft);border-left:3px solid var(--blue);padding:10px 12px;border-radius:0 8px 8px 0;font-size:12.5px;color:#1e40af;margin:12px 0}
+.warn{background:var(--amber-soft);border-left-color:#f59e0b;color:var(--amber)}
+pre.code{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:12px;overflow:auto;max-height:340px;font:12px/1.6 var(--mono)}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tab{padding:7px 13px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--muted);cursor:pointer;font-size:12.5px}
+.tab.active{background:var(--blue-soft);border-color:#bfdbfe;color:var(--blue);font-weight:600}
+.hidden{display:none}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:5px;background:#f1f5f9;color:var(--muted);font-family:var(--mono)}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:26px}
+@media(max-width:900px){.grid,.cols{grid-template-columns:1fr}.card.full{grid-column:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>旅行规划助手 · 理解上下文 <small>《How Agentic》第 3 章复现</small></h1>
+  <div class="badges" id="badges"></div>
+</header>
+<nav>
+  <a href="#run">运行</a><a href="#state">任务状态</a><a href="#context">输入对照</a>
+  <a href="#archive">归档回读</a><a href="#requests">请求与用量</a>
+  <a href="#lab">实验台</a><a href="#history">运行历史</a>
+</nav>
+
+<div class="grid">
+<div>
+  <section class="card" id="run">
+    <h2>运行配置</h2>
+    <div class="sub">完整历史保存在 messages 中，每次调用模型前重新组装本轮输入。</div>
+    <label>用户任务</label>
+    <textarea id="task"></textarea>
+    <label>输入预算 / 预留空间（token 估算口径）</label>
+    <div class="row">
+      <input type="number" id="maxTokens" min="500" step="500">
+      <input type="number" id="reserve" min="100" step="100">
+    </div>
+    <div class="bar"><i id="budgetBar" style="width:0%"></i></div>
+    <div class="hint" id="budgetHint">预留用于模型输出与下一次工具返回；输入上限 = 预算 − 预留。</div>
+    <label>能力开关（沿用第 2 章插件）</label>
+    <div class="chips" id="caps"></div>
+    <label>连续修改命令（逗号分隔，例如 /walk 5, /return 16:00）</label>
+    <input type="text" id="followups" placeholder="/walk 5, /return 16:00">
+    <div class="row tight" style="margin-top:14px">
+      <button id="btnRun">开始规划</button>
+      <button class="ghost" id="btnDemo">本地演示</button>
+      <button class="gray" id="btnPreview">只组装输入</button>
+    </div>
+    <div class="hint">「只组装输入」不调用模型，直接查看当前历史在所选预算下会生成什么 view。</div>
+    <div id="runResult" class="note hidden"></div>
+  </section>
+
+  <section class="card" id="state">
+    <h2>任务状态与确认入口</h2>
+    <div class="sub">只有 /walk、/budget、/return 这类明确命令能改写已确认状态；旧要求仍留在完整历史。</div>
+    <table><thead><tr><th>字段</th><th>当前值</th><th>更新来源</th></tr></thead><tbody id="stateBody"></tbody></table>
+    <label>发送命令</label>
+    <div class="row">
+      <input type="text" id="command" placeholder="/walk 5">
+      <button class="ghost" id="btnCommand" style="flex:0 0 auto">发送</button>
+    </div>
+    <div class="chips" style="margin-top:10px">
+      <span class="chip" onclick="quick('/walk 3')">/walk 3</span>
+      <span class="chip" onclick="quick('/budget 1200')">/budget 1200</span>
+      <span class="chip" onclick="quick('/return 16:00')">/return 16:00</span>
+    </div>
+    <div class="hint" id="commandLog">发送命令会以该运行目录的完整历史为起点，继续一次行动循环。</div>
+  </section>
+</div>
+
+<div>
+  <section class="card" id="context">
+    <h2>本轮输入 · 诊断</h2>
+    <div class="sub">Select 决定「选什么」，Encode 决定「怎样表示」；估算仅供内部控制与横向比较。</div>
+    <div class="stats" id="diagStats"></div>
+    <div id="diagNote" class="note">尚未载入运行记录。</div>
+    <div class="cols" style="margin-top:14px">
+      <div class="pane"><h3>完整历史 messages.json</h3><div class="list" id="historyPane"></div></div>
+      <div class="pane"><h3>实际提交的本轮 view</h3><div class="list" id="viewPane"></div></div>
+    </div>
+  </section>
+
+  <section class="card" id="archive">
+    <h2>归档与原文回读</h2>
+    <div class="sub">旧轮次的长工具正文以 SHA-256 标识存档，输入中只留预览；需要细节时按标识取回原文。</div>
+    <div id="archiveList"></div>
+    <pre class="code hidden" id="archiveText"></pre>
+  </section>
+</div>
+</div>
+
+<section class="card full" id="requests">
+  <h2>每次实际请求与用量</h2>
+  <div class="sub">requests.jsonl 逐次记录 view 与诊断；usage.jsonl 记录服务返回的真实用量（含缓存命中字段时解析命中比例）。</div>
+  <div class="tabs" id="reqTabs"></div>
+  <div class="cols">
+    <div class="pane"><h3>请求视图</h3><div class="list" id="reqPane"></div></div>
+    <div class="pane"><h3>用量与缓存</h3><div class="list" id="usagePane"></div></div>
+  </div>
+</section>
+
+<section class="card full" id="lab">
+  <h2>实验台</h2>
+  <div class="sub">三项本地对照实验均为确定性计算，不调用远端模型。</div>
+  <div class="tabs" id="expTabs"></div>
+  <div id="expResult"><div class="note">选择上方实验查看结果。</div></div>
+</section>
+
+<section class="card full" id="history">
+  <h2>运行历史与产物</h2>
+  <div class="row">
+    <select id="runSelect"></select>
+    <button class="ghost" id="btnLoad" style="flex:0 0 auto">载入</button>
+  </div>
+  <div class="hint" id="fileLinks"></div>
+  <div class="cols" style="margin-top:12px">
+    <div class="pane"><h3>最终回复</h3><div class="list"><pre class="code" id="answerPane" style="background:#fff;color:var(--text)">—</pre></div></div>
+    <div class="pane"><h3>行程 itinerary.md</h3><div class="list"><pre class="code" id="planPane" style="background:#fff;color:var(--text)">—</pre></div></div>
+  </div>
+</section>
+
+<footer>零第三方依赖 · 完整历史与当前输入分离 · 归档可回读 · 必选内容超预算时明确停止</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let STATUS = {}, CAPS = {demo:true,mcp:false,skill:false,maps:false,discovery:false};
+let CTX = {requests:[],usage:[],archive:[],state:{}}, CURREQ = 0;
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function short(s,n=260){s=String(s==null?'':s);return s.length>n?s.slice(0,n)+' …':s;}
+async function api(path,method='GET',data){
+  const opt={method,headers:{'Content-Type':'application/json'}};
+  if(data) opt.body=JSON.stringify(data);
+  const r=await fetch(path,opt); const j=await r.json();
+  if(!r.ok && !j.ok) throw new Error(j.error||('HTTP '+r.status));
+  return j;
+}
+function budget(){return {max_tokens:+$('maxTokens').value,reserve_tokens:+$('reserve').value};}
+function note(el,text,cls='note'){el.className=cls;el.textContent=text;el.classList.remove('hidden');}
+
+function renderBadges(){
+  const c=STATUS.config||{}, b=c.budget||{};
+  $('badges').innerHTML=[
+    `<span class="badge ${c.ready?'on':'off'}">真实模型 ${c.ready?'已配置':'未配置'}</span>`,
+    `<span class="badge ${c.maps_ready?'on':'off'}">地图 ${c.maps_ready?'可用':'不可用'}</span>`,
+    `<span class="badge">预算 ${b.max_input_tokens} / 预留 ${b.reserve_tokens}</span>`,
+    `<span class="badge">上限 ${STATUS.limits?STATUS.limits.max_model_calls:40} 轮模型</span>`
+  ].join('');
+}
+function renderCaps(){
+  const labels={demo:'本地演示模型',mcp:'MCP 资料服务',skill:'Skill 按需加载',maps:'高德地图 MCP',discovery:'工具按需发现'};
+  $('caps').innerHTML=Object.keys(labels).map(k=>
+    `<label class="chip"><input type="checkbox" data-cap="${k}" ${CAPS[k]?'checked':''}>${labels[k]}</label>`).join('');
+  $('caps').querySelectorAll('input').forEach(el=>el.onchange=()=>CAPS[el.dataset.cap]=el.checked);
+}
+function renderDiag(d){
+  if(!d||!d.estimated_tokens){$('diagStats').innerHTML='';return;}
+  const pct=Math.min(100,Math.round(d.estimated_tokens/d.input_limit*100));
+  $('diagStats').innerHTML=[
+    ['estimated_tokens',d.estimated_tokens],['input_limit',d.input_limit],
+    ['历史消息',d.history_messages],['本轮消息',d.input_messages],
+    ['选留轮次',d.selected_turns],['退出轮次',d.dropped_turns],
+    ['压缩处数',d.compacted],['工具定义',d.tools_tokens]
+  ].map(([k,v])=>`<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
+  note($('diagNote'),`本轮估算 ${d.estimated_tokens} / ${d.input_limit} token（${pct}%）；`+
+    `必选内容 ${d.required_tokens} token；顺序：${d.prefix_order}。${d.tokenizer}`,
+    pct>85?'note warn':'note');
+}
+function renderMessages(el,list,markArchived){
+  if(!list||!list.length){el.innerHTML='<div class="hint">暂无内容</div>';return;}
+  el.innerHTML=list.map((m,i)=>{
+    const content=m.content||'';
+    let archived=false;
+    try{archived=markArchived&&m.role==='tool'&&JSON.parse(content).archived===true;}catch(e){}
+    const extra=archived?'<span class="tag">archived · 预览 + 归档标识</span>':'';
+    return `<div class="msg ${m.role==='tool'?'tool':''} ${archived?'archived':''}">
+      <span class="role">${esc(m.role)}</span>${m.tool_call_id?'<span class="tag">'+esc(m.tool_call_id)+'</span>':''}${extra}
+      <pre>${esc(short(content,markArchived?420:520))}</pre></div>`;
+  }).join('');
+}
+function renderState(v){
+  const values=(v&&v.values)||{}, fields=(STATUS.config&&STATUS.config.state_fields)||{};
+  const rows=Object.keys(fields).map(f=>`<tr><td>${esc(fields[f])}<br><span class="tag">${esc(f)}</span></td>
+    <td><b>${esc(values[f]?values[f].value:'—')}</b></td><td>${esc(values[f]?values[f].source:'—')}</td></tr>`);
+  $('stateBody').innerHTML=rows.join('')||'<tr><td colspan="3">暂无状态</td></tr>';
+}
+function renderArchive(list){
+  if(!list||!list.length){$('archiveList').innerHTML='<div class="hint">本次运行没有产生归档（旧轮次工具正文都未超过阈值）。</div>';return;}
+  $('archiveList').innerHTML='<table><thead><tr><th>归档标识（SHA-256）</th><th class="num">字符数</th><th></th></tr></thead><tbody>'+
+    list.map(a=>`<tr><td><span class="tag">${esc(a.key.slice(0,24))}…</span></td><td class="num">${a.chars}</td>
+      <td><button class="ghost" style="padding:4px 10px;font-size:12px" onclick="readArchive('${a.key}')">回读原文</button></td></tr>`).join('')+'</tbody></table>';
+}
+async function readArchive(key){
+  try{
+    const j=await api('/api/archive/read','POST',{key,run:$('runSelect').value||''});
+    const r=j.result||{};
+    $('archiveText').classList.remove('hidden');
+    $('archiveText').textContent=r.ok?`归档 ${r.key}\n字数 ${r.chars}\n${r.note}\n\n${r.text}`:
+      `回读失败：${r.error||'未知错误'}\n${r.message||''}`;
+  }catch(e){note($('archiveText'),e.message,'note warn');}
+}
+function renderRequests(reqs,usages){
+  const tabs=$('reqTabs');
+  if(!reqs.length){tabs.innerHTML='';$('reqPane').innerHTML='<div class="hint">暂无请求记录</div>';
+    $('usagePane').innerHTML='<div class="hint">暂无用量记录</div>';return;}
+  tabs.innerHTML=reqs.map((r,i)=>`<span class="tab ${i===CURREQ?'active':''}" onclick="pickReq(${i})">请求 ${r.seq||i+1}</span>`).join('');
+  const r=reqs[Math.min(CURREQ,reqs.length-1)];
+  const d=r.diagnostics||{};
+  $('reqPane').innerHTML=`<div class="note">估算 ${d.estimated_tokens||'—'} / ${d.input_limit||'—'} token · `+
+    `本轮 ${d.input_messages||'—'} 条消息 · 压缩 ${d.compacted||0} 处 · 退出轮次 ${d.dropped_turns||0}</div>`+
+    (r.messages||[]).map(m=>`<div class="msg ${m.role==='tool'?'tool':''}"><span class="role">${esc(m.role)}</span>
+      ${m.tool_call_id?'<span class="tag">'+esc(m.tool_call_id)+'</span>':''}
+      <pre>${esc(short(m.content||'',420))}</pre></div>`).join('');
+  const u=usages[Math.min(CURREQ,usages.length-1)];
+  if(!u){$('usagePane').innerHTML='<div class="hint">本地演示模型或该次请求没有远端用量数据。</div>';return;}
+  const c=u.cache||{}, usage=u.usage||{};
+  $('usagePane').innerHTML=`<table><tbody>
+    <tr><th>输入 token</th><td class="num">${c.input!=null?c.input:'—'}</td></tr>
+    <tr><th>缓存命中</th><td class="num">${c.available?c.hit:'未提供字段'}</td></tr>
+    <tr><th>命中比例</th><td class="num">${c.ratio!=null?(c.ratio*100).toFixed(1)+'%':'—'}</td></tr>
+    <tr><th>字段来源</th><td>${esc(c.source||'—')}</td></tr>
+    <tr><th>说明</th><td>${esc(c.note||'—')}</td></tr></tbody></table>
+    <pre class="code" style="margin-top:10px">${esc(JSON.stringify(usage,null,2))}</pre>`;
+}
+function pickReq(i){CURREQ=i;renderRequests(CTX.requests,CTX.usage);}
+function renderRuns(){
+  const runs=STATUS.runs||[];
+  $('runSelect').innerHTML=runs.map(r=>`<option value="${r}">${r}</option>`).join('')||'<option value="">暂无运行</option>';
+  updateLinks();
+}
+function updateLinks(){
+  const run=$('runSelect').value;
+  const files=['messages.json','requests.jsonl','usage.jsonl','state.json','diagnostics.json','answers.json','itinerary.md','answer.md'];
+  $('fileLinks').innerHTML=run?files.map(f=>`<a href="/api/runs/${run}/${f}" target="_blank" class="tag" style="margin-right:6px;text-decoration:none">${f}</a>`).join(''):'';
+}
+async function loadContext(run){
+  try{
+    const j=await api('/api/context?run='+encodeURIComponent(run||$('runSelect').value||''));
+    CTX={requests:j.requests||[],usage:j.usage||[],archive:j.archive||[],state:j.state||{}};
+    CURREQ=Math.max(0,CTX.requests.length-1);
+    renderDiag(j.diagnostics&&j.diagnostics.estimated_tokens?j.diagnostics:
+      (CTX.requests.length?CTX.requests[CURREQ].diagnostics:null));
+    renderMessages($('historyPane'),j.messages||[],false);
+    renderMessages($('viewPane'),CTX.requests.length?CTX.requests[CURREQ].messages:[],true);
+    renderState(j.state);renderArchive(j.archive);renderRequests(CTX.requests,CTX.usage);
+    const ans=(j.answers||[]);
+    $('answerPane').textContent=ans.length?(ans[ans.length-1].answer||'—'):'—';
+    try{const p=await api('/api/plan?run='+encodeURIComponent(run||$('runSelect').value||''));
+      $('planPane').textContent=p.plan.text||'—';}catch(e){}
+  }catch(e){note($('diagNote'),'载入失败：'+e.message,'note warn');}
+}
+async function runAgent(demo){
+  const btn=demo?$('btnDemo'):$('btnRun');btn.disabled=true;
+  note($('runResult'),'正在运行，请稍候…');
+  try{
+    const followups=$('followups').value.split(',').map(x=>x.trim()).filter(Boolean);
+    const j=await api('/api/run','POST',{task:$('task').value,demo:demo||CAPS.demo,
+      caps:{mcp:CAPS.mcp,skill:CAPS.skill,maps:CAPS.maps,discovery:CAPS.discovery},
+      ...budget(),followups});
+    note($('runResult'),j.error?('执行中止：'+j.error):
+      `完成：${j.counts.model_calls} 轮模型调用、${j.counts.tools} 次工具调用、${j.requests.length} 次实际请求；`+
+      `最近一次输入 ${j.diagnostics.estimated_tokens}/${j.diagnostics.input_limit} token，压缩 ${j.diagnostics.compacted} 处。`,
+      j.error?'note warn':'note');
+    STATUS.runs=j.runs;renderRuns();$('runSelect').value=j.run_dir;
+    await loadContext(j.run_dir);
+  }catch(e){note($('runResult'),'运行失败：'+e.message,'note warn');}
+  finally{btn.disabled=false;}
+}
+async function preview(){
+  try{
+    const j=await api('/api/context/preview','POST',{...budget(),run:$('runSelect').value||''});
+    renderDiag(j.diagnostics);
+    renderMessages($('historyPane'),j.history,false);
+    renderMessages($('viewPane'),j.view,true);
+    renderState(j.state);renderArchive(j.archive);
+    note($('runResult'),`已按预算 ${j.diagnostics.max_input_tokens} / 预留 ${j.diagnostics.reserve_tokens} 组装：`+
+      `${j.diagnostics.input_messages} 条消息、${j.diagnostics.estimated_tokens} token、压缩 ${j.diagnostics.compacted} 处。`);
+  }catch(e){note($('runResult'),'组装失败：'+e.message+(e.message.includes('超预算')?'（这是明确的停止提交，不是压缩成功）':''),'note warn');}
+}
+async function sendCommand(){
+  const cmd=$('command').value.trim();if(!cmd)return;
+  $('btnCommand').disabled=true;
+  try{
+    const j=await api('/api/run','POST',{task:$('task').value,demo:true,
+      caps:{mcp:CAPS.mcp,skill:CAPS.skill,maps:CAPS.maps,discovery:CAPS.discovery},
+      ...budget(),followups:[cmd],continue_from:$('runSelect').value||''});
+    $('commandLog').textContent=`已发送 ${cmd}；${j.error?'中止：'+j.error:'完成，新运行目录 '+j.run_dir}`;
+    STATUS.runs=j.runs;renderRuns();$('runSelect').value=j.run_dir;await loadContext(j.run_dir);
+  }catch(e){$('commandLog').textContent='发送失败：'+e.message;}
+  finally{$('btnCommand').disabled=false;}
+}
+function quick(v){$('command').value=v;sendCommand();}
+
+function renderExperiment(r){
+  let html=`<div class="note ${r.passed?'':'warn'}">${r.passed?'✓ 全部核验通过':'✗ 存在未通过项'} · ${esc(r.conclusion||'')}</div>`;
+  html+='<table><thead><tr><th>检查项</th><th>结果</th><th>说明</th></tr></thead><tbody>'+
+    (r.checks||[]).map(c=>`<tr><td>${esc(c.name)}</td><td class="${c.ok?'ok':'no'}">${c.ok?'通过':'未通过'}</td>
+      <td>${esc(c.note||'—')}</td></tr>`).join('')+'</tbody></table>';
+  if(r.steps) html+='<table style="margin-top:12px"><thead><tr><th>计量对象</th><th class="num">字符</th><th class="num">token</th><th>说明</th></tr></thead><tbody>'+
+    r.steps.map(s=>`<tr><td>${esc(s.name)}</td><td class="num">${s.chars}</td><td class="num">${s.tokens}</td><td>${esc(s.note)}</td></tr>`).join('')+'</tbody></table>';
+  if(r.rows) html+='<table style="margin-top:12px"><thead><tr><th>预算组</th><th class="num">上限</th><th class="num">估算 token</th><th class="num">消息数</th><th class="num">压缩</th><th class="num">退出轮次</th><th>两条最新约束</th></tr></thead><tbody>'+
+    r.rows.map(x=>`<tr><td>${esc(x.label)}<br><span class="tag">${x.budget}/${x.reserve}</span></td>
+      <td class="num">${x.limit}</td><td class="num">${x.estimated_tokens}</td><td class="num">${x.input_messages}</td>
+      <td class="num">${x.compacted}</td><td class="num">${x.dropped_turns}</td>
+      <td class="${x.keeps_both_constraints?'ok':'no'}">${x.keeps_both_constraints?'均保留':'丢失'}</td></tr>`).join('')+'</tbody></table>';
+  if(r.recovery) html+=`<div class="note">归档文件 ${r.recovery.archive_files} 份，按标识回读 ${r.recovery.read_ok?'成功':'失败'}，`+
+    `取回 ${r.recovery.read_chars} 字符。${esc(r.recovery.note||'')}</div>`;
+  if(r.boundary) html+=`<div class="note warn">边界测试：${esc(r.boundary)}</div>`;
+  if(r.layouts){
+    html+='<table style="margin-top:12px"><thead><tr><th>布局</th><th>代号序列</th><th>共同前缀 token</th><th>输入 token</th></tr></thead><tbody>'+
+      Object.entries(r.layouts).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v.codes.join(' → '))}</td>
+        <td class="num">${v.common_prefix_tokens.join(' / ')}</td><td class="num">${v.input_tokens.join(' / ')}</td></tr>`).join('')+'</tbody></table>';
+    html+='<div class="note">用量字段解析示例：'+
+      r.usage_examples.map(u=>`<span class="tag" style="margin-right:6px">${u.available?'命中 '+u.hit:'字段缺失'} · ${esc(u.note)}</span>`).join('')+'</div>';
+  }
+  $('expResult').innerHTML=html;
+}
+async function runExp(kind){
+  $('expTabs').querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.k===kind));
+  $('expResult').innerHTML='<div class="note">正在运行实验…</div>';
+  try{const j=await api('/api/experiment','POST',{kind});renderExperiment(j.experiment);}
+  catch(e){$('expResult').innerHTML='<div class="note warn">实验失败：'+esc(e.message)+'</div>';}
+}
+
+async function init(){
+  try{
+    STATUS=await api('/api/status');
+    renderBadges();renderCaps();
+    $('task').value=STATUS.default_task||'';
+    $('maxTokens').value=STATUS.config.budget.max_input_tokens;
+    $('reserve').value=STATUS.config.budget.reserve_tokens;
+    const b=STATUS.config.budget;
+    $('budgetHint').textContent=`输入上限 ${b.input_limit} token；预留用于模型输出与下一次工具返回。`;
+    $('budgetBar').style.width=Math.round(b.reserve_tokens/b.max_input_tokens*100)+'%';
+    $('expTabs').innerHTML=(STATUS.experiments||[]).map(e=>
+      `<span class="tab" data-k="${e.id}" onclick="runExp('${e.id}')">实验 ${e.id} · ${e.name}</span>`).join('');
+    renderRuns();
+    if(STATUS.runs&&STATUS.runs.length) await loadContext(STATUS.runs[0]);
+  }catch(e){note($('diagNote'),'初始化失败：'+e.message,'note warn');}
+}
+$('btnRun').onclick=()=>runAgent(false);
+$('btnDemo').onclick=()=>runAgent(true);
+$('btnPreview').onclick=preview;
+$('btnCommand').onclick=sendCommand;
+$('btnLoad').onclick=()=>loadContext();
+$('runSelect').onchange=()=>{updateLinks();loadContext();};
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# 第 3 章旅行助手仅依赖 Python 标准库，可直接运行：
+#   python -X utf8 main.py --server --port 8766
+#
+# 可选依赖（安装后自动启用，不装不影响任何功能）：
+# python-dotenv   —— .env 解析（未安装时使用内置解析器）
+# mcp             —— plugins/documents_server.py 优先使用 FastMCP，未安装时走标准库 JSON-RPC

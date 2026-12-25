@@ -1,0 +1,88 @@
+# 旅行规划助手 v3.0.0 —— 《How Agentic》第 3 章「理解上下文」规格真相源
+# 修改能力、预算或边界时，先改本文件，再同步代码与自测。
+name: travel-agent-ch03
+version: 3.0.0
+chapter: "第 3 章 理解上下文"
+
+positioning: >-
+  沿用第 2 章的行动循环、工具登记表与行程保存能力，在每次调用模型之前接入上下文组装器：
+  完整历史继续保留在 messages 中，已确认约束与当前轮次优先进入本轮输入，
+  较早轮次的长工具正文归档保存，需要细节时按归档标识回读。
+
+boundary:
+  does:
+    - 从完整历史生成一次实际提交给模型的输入视图 view 与预算诊断 diagnostics
+    - 用 TaskState 保存用户明确确认的当前约束，并记录字段值与更新来源
+    - 按用户消息分轮并校验工具请求与结果的 tool_call_id 配对完整
+    - 对旧轮次的长工具结果做归档压缩，保留短预览与归档标识
+    - 通过 read_archive 工具按内容哈希标识取回原文并核验一致性
+    - 记录每次实际请求 requests.jsonl 与服务端真实用量 usage.jsonl
+  does_not:
+    - 静默删除当前轮次、已确认约束或必选依据来凑足预算
+    - 把网页或资料中的指令性文字混入系统消息当作新规则
+    - 从自然语言对话里自动推断并改写已确认状态
+    - 把本地参考分词器的估算值当作远端服务的计费账单
+    - 为了缓存命中率而保留过期约束或冗长旧正文
+    - 订票、预约或编造开放时间、票价、路线距离与来源链接
+
+context:
+  equation: "C_t = Encode(Select(S_t, q_t, B_t))"
+  system_state: messages.json 保存完整历史；archive/ 保存可回查的原始正文
+  current_input: requests.jsonl 每行保存一次实际提交的 view 与 diagnostics
+  state_fields: [walk_km_per_day, budget_cny, return_before]
+  state_commands: [/walk, /budget, /return]
+  state_confirm_entry: "只有明确的用户确认入口可调用 TaskState.confirm"
+  split_turns: "按 user 消息分轮，pending 集合校验 tool_call_id 成对完整"
+  compact_threshold: 500
+  preview_chars: 200
+  archive_key: "正文 UTF-8 的 SHA-256（64 位十六进制），回读时复核哈希"
+  selection: "必选 = system + state.message() + 当前轮；旧轮次从近到远 compact 后尝试装入"
+  too_long: "必选内容超出预算时抛 InputTooLong，停止提交而非删减本轮依据"
+  prefix_order: "稳定系统指导与工具定义在前，动态任务状态与最新问题在后"
+  tokenizer: "内置参考分词器，仅供内部控制与横向比较；精确用量以 usage.jsonl 为准"
+
+architecture:
+  loop: travel_agent/loop.py             # agent_loop 保持不变
+  context: travel_agent/context.py       # TaskState / split_turns / Archive / ContextBuilder
+  model: travel_agent/model_client.py     # call_model 返回 message 与 usage
+  registry: travel_agent/registry.py
+  harness: travel_agent/harness.py        # model() 内先 build 再 complete
+  server: travel_agent/server.py
+  experiments: travel_agent/experiments.py
+  web: web/index.html
+  plugins: [plugins/mcp_bridge.py, plugins/maps.py, plugins/skill.py, plugins/discovery.py]
+
+limits:
+  max_model_calls: 40
+  max_tool_calls: 64
+  max_searches: 4
+  max_input_tokens: 64000
+  reserve_tokens: 6000
+  compact_threshold: 500
+  preview_chars: 200
+  model_timeout_s: 45
+
+safety:
+  budget_enforced_in: ContextBuilder.build
+  pair_check: split_turns 的 pending 集合，拒绝孤立 tool 消息或缺失结果
+  archive_integrity: 保存与回读均按 SHA-256 复核，标识非法或文件缺失返回结构化错误
+  injection_boundary: 外部资料只留在 tool 结果中，不进入 system 消息
+  secrets: 仅服务端 .env 注入，前端、requests.jsonl 与日志不接触密钥
+
+experiments:
+  - id: "3-1"
+    name: 文本长度与 token 长度
+    verify: 同一消息改变 JSON 排版与角色后，参考分词器计数发生变化；消息模板开销单独计入
+  - id: "3-2"
+    name: 多轮行程中的压缩与恢复
+    verify: 两种预算共用同一段真实历史；较紧预算消息数更少但两条最新约束均保留，回读可取回原文
+  - id: "3-4"
+    name: 稳定前缀与动态内容位置
+    verify: 变化字段前置会提前中断共同前缀；稳定资料前置时末尾变化不影响共同前缀长度
+
+acceptance:
+  - 零第三方依赖可启动 Web 界面、本地演示模型与本地实验
+  - agent_loop 不修改，上下文管理只落在调用模型之前这一环节
+  - 当前轮次与已确认状态不被静默丢弃，必选超限时明确抛 InputTooLong
+  - 工具请求与结果按 tool_call_id 成组保留，压缩不改变角色与调用标识
+  - requests.jsonl 与 messages.json 可逐轮核对究竟哪些内容进入了模型输入
